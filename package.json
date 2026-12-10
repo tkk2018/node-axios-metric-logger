@@ -19,7 +19,7 @@
   },
   "peerDependencies": {
     "axios": "^1.4.0",
-    "axios-metric": "^1.0.0",
+    "axios-metric": "^1.0.1",
     "logger": "^1.0.0"
   }
 }
