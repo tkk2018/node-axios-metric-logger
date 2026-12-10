@@ -37,7 +37,7 @@ export function use(
   const g_err_metric_enabled = options.err_metric_enabled ?? true;
   const g_req_metric_level = options.req_metric_level ?? "info";
   const g_res_metric_level = options.res_metric_level ?? "info";
-  const g_err_metric_level = options.res_metric_level ?? "error";
+  const g_err_metric_level = options.err_metric_level ?? "error";
   const g_shortend_axios_error = options.shortend_axios_error ?? true;
 
   if (g_req_metric_enabled) {
