@@ -1,6 +1,22 @@
-import axios_static, { AxiosInstance, AxiosStatic } from "axios";
-import { useRequestMetric, useResponseMetric } from "axios-metric";
+import axios_static, { AxiosInstance, AxiosResponse, AxiosStatic, InternalAxiosRequestConfig } from "axios";
+import { AxiosErrorMetric, AxiosRequestMetric, AxiosResponseMetric, useRequestMetric, useResponseMetric } from "axios-metric";
 import { LogLevel, Logger } from "logger";
+
+/**
+ * Functions that decide what is logged as the `meta` of an entry, e.g. to mask secrets.
+ *
+ * Each one is called just before the entry is logged, and what it returns is logged in place of
+ * the metric. A stage without a function logs the metric as it is.
+ *
+ * A function must return a new value. It must not change the metric, the config, the response or
+ * the error it is given: they are the real objects of the request (the request metric's `headers`
+ * are the headers being sent).
+ */
+export type AxiosMetricLoggerTransform = {
+  request?: (metric: AxiosRequestMetric, config: InternalAxiosRequestConfig<any>) => unknown;
+  response?: (metric: AxiosResponseMetric, response: AxiosResponse<any, any>) => unknown;
+  error?: (metric: AxiosErrorMetric, error: unknown) => unknown;
+};
 
 export type AxiosMetricLoggerOptions = {
   req_metric_enabled: boolean;
@@ -18,6 +34,12 @@ export type AxiosMetricLoggerOptions = {
    * ```
    */
   shortend_axios_error: boolean;
+
+  /**
+   * See {@link AxiosMetricLoggerTransform}. In a request's `log_options`, a function given for a
+   * stage replaces the global one for that request.
+   */
+  transform: AxiosMetricLoggerTransform;
 };
 
 declare module "axios-metric" {
@@ -39,6 +61,7 @@ export function use(
   const g_res_metric_level = options.res_metric_level ?? "info";
   const g_err_metric_level = options.err_metric_level ?? "error";
   const g_shortend_axios_error = options.shortend_axios_error ?? true;
+  const g_transform = options.transform;
 
   // Always installed: it records the start time that the response and error metrics need.
   // req_metric_enabled only decides whether the request metric is logged.
@@ -49,11 +72,13 @@ export function use(
     const enabled = log_options?.req_metric_enabled ?? g_req_metric_enabled;
     if (enabled) {
       const log_level = log_options?.req_metric_level ?? g_req_metric_level;
+      const transform = log_options?.transform?.request ?? g_transform?.request;
+      const meta = transform ? transform(metric, config) : metric;
       logger.log(log_level, {
         reference_id,
         message: "Axios request metric.",
-        type: typeof metric,
-        meta: metric,
+        type: typeof meta,
+        meta,
       });
     }
   });
@@ -68,11 +93,13 @@ export function use(
         const enabled = log_options?.res_metric_enabled ?? g_res_metric_enabled;
         if (enabled) {
           const log_level = log_options?.res_metric_level ?? g_res_metric_level;
+          const transform = log_options?.transform?.response ?? g_transform?.response;
+          const meta = transform ? transform(metric, res) : metric;
           logger.log(log_level, {
             reference_id,
             message: "Axios response metric.",
-            type: typeof metric,
-            meta: metric,
+            type: typeof meta,
+            meta,
           });
         }
       },
@@ -92,11 +119,13 @@ export function use(
           const enabled = log_options?.err_metric_enabled ?? g_err_metric_enabled;
           if (enabled) {
             const log_level = log_options?.err_metric_level ?? g_err_metric_level;
+            const transform = log_options?.transform?.error ?? g_transform?.error;
+            const meta = transform ? transform(metric, err) : metric;
             logger.log(log_level, {
               reference_id,
               message: "Axios error metric.",
-              type: typeof metric,
-              meta: metric,
+              type: typeof meta,
+              meta,
             });
           }
         }
